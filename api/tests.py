@@ -1,0 +1,87 @@
+from rest_framework import status
+from rest_framework.test import APITestCase
+from .models import Aprendiz, Calificacion, Curso, Inscripcion, Modalidad, Profesor
+
+
+class GestionAcademicaAPITests(APITestCase):
+    def setUp(self):
+        self.profesor = Profesor.objects.create(
+            nombre="Carlos Julio",
+            documento="1001",
+            edad=35,
+            profesion="Ingeniero de Sistemas",
+            codigo="PROF-01",
+            especialidad="Backend Python",
+        )
+        self.aprendiz = Aprendiz.objects.create(
+            nombre="Ana Gómez",
+            documento="2002",
+            edad=21,
+            correo="ana@example.com",
+            telefono="3001234567",
+            direccion="Calle 10 #20-30",
+        )
+        self.modalidad = Modalidad.objects.create(
+            tipo=Modalidad.TipoModalidad.TITULADA,
+            nivel="Tecnólogo",
+        )
+        self.curso = Curso.objects.create(
+            codigo="PY-101",
+            nombre="Desarrollo API REST",
+            descripcion="Curso de Django y PostgreSQL",
+            duracion_horas=120,
+            modalidad=self.modalidad,
+            profesor_responsable=self.profesor,
+        )
+
+    def test_health_check(self):
+        response = self.client.get("/api/health/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["status"], "ok")
+
+    def test_inscripcion_calificaciones_y_rendimiento(self):
+        res_ins = self.client.post(
+            "/api/inscripciones/",
+            {"aprendiz": self.aprendiz.id, "curso": self.curso.id},
+            format="json",
+        )
+        self.assertEqual(res_ins.status_code, status.HTTP_201_CREATED)
+        inscripcion_id = res_ins.data["id"]
+
+        # Menos de 3 notas -> Pendiente
+        for nota in ["4.00", "3.50"]:
+            res_cal = self.client.post(
+                "/api/calificaciones/",
+                {"inscripcion": inscripcion_id, "nota": nota},
+                format="json",
+            )
+            self.assertEqual(res_cal.status_code, status.HTTP_201_CREATED)
+
+        res_pend = self.client.get(f"/api/inscripciones/{inscripcion_id}/rendimiento/")
+        self.assertEqual(res_pend.status_code, status.HTTP_200_OK)
+        self.assertIsNone(res_pend.data["promedio"])
+        self.assertIn("Pendiente", res_pend.data["estado_aprobacion"])
+
+        # Tercera nota -> Aprobado
+        self.client.post(
+            "/api/calificaciones/",
+            {"inscripcion": inscripcion_id, "nota": "4.50"},
+            format="json",
+        )
+        res_apr = self.client.get(f"/api/inscripciones/{inscripcion_id}/rendimiento/")
+        self.assertEqual(res_apr.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_apr.data["promedio"], 4.0)
+        self.assertEqual(res_apr.data["estado_aprobacion"], "Aprobado")
+
+    def test_nota_fuera_de_rango_falla(self):
+        inscripcion = Inscripcion.objects.create(aprendiz=self.aprendiz, curso=self.curso)
+        res = self.client.post(
+            "/api/calificaciones/",
+            {"inscripcion": inscripcion.id, "nota": "5.50"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_swagger_y_schema_disponibles(self):
+        self.assertEqual(self.client.get("/api/schema/").status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get("/api/docs/").status_code, status.HTTP_200_OK)
