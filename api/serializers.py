@@ -1,4 +1,5 @@
 from decimal import Decimal
+from typing import Optional
 from rest_framework import serializers
 from .models import Aprendiz, Calificacion, Curso, Inscripcion, Modalidad, Profesor
 
@@ -183,7 +184,7 @@ class InscripcionSerializer(serializers.ModelSerializer):
     def get_cantidad_notas(self, obj) -> int:
         return obj.calificaciones.count()
 
-    def get_promedio(self, obj):
+    def get_promedio(self, obj) -> Optional[float]:
         return calcular_rendimiento_inscripcion(obj)["promedio"]
 
     def get_estado_aprobacion(self, obj) -> str:
