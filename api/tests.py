@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from rest_framework import status
 from rest_framework.test import APITestCase
 from .models import Aprendiz, Calificacion, Curso, Inscripcion, Modalidad, Profesor
@@ -5,6 +6,7 @@ from .models import Aprendiz, Calificacion, Curso, Inscripcion, Modalidad, Profe
 
 class GestionAcademicaAPITests(APITestCase):
     def setUp(self):
+        cache.clear()
         self.profesor = Profesor.objects.create(
             nombre="Carlos Julio",
             documento="1001",
@@ -85,3 +87,17 @@ class GestionAcademicaAPITests(APITestCase):
     def test_swagger_y_schema_disponibles(self):
         self.assertEqual(self.client.get("/api/schema/").status_code, status.HTTP_200_OK)
         self.assertEqual(self.client.get("/api/docs/").status_code, status.HTTP_200_OK)
+
+    def test_paginacion_en_listados(self):
+        res = self.client.get("/api/profesores/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn("count", res.data)
+        self.assertIn("results", res.data)
+        self.assertEqual(res.data["count"], 1)
+
+    def test_throttling_responde_429(self):
+        for _ in range(60):
+            res = self.client.get("/api/health/")
+            self.assertEqual(res.status_code, status.HTTP_200_OK)
+        res_bloqueado = self.client.get("/api/health/")
+        self.assertEqual(res_bloqueado.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
