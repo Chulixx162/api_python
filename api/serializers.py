@@ -118,7 +118,10 @@ class CursoSerializer(serializers.ModelSerializer):
         return _validar_texto_no_vacio(value, "nombre")
 
     def validate_descripcion(self, value):
-        return _validar_texto_no_vacio(value, "descripcion")
+        limpio = _validar_texto_no_vacio(value, "descripcion")
+        if len(limpio) > 300:
+            raise serializers.ValidationError("La descripción no puede superar los 300 caracteres.")
+        return limpio
 
 
 class CalificacionSerializer(serializers.ModelSerializer):

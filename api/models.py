@@ -1,5 +1,5 @@
 from decimal import Decimal
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxLengthValidator, MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
@@ -50,8 +50,8 @@ class SoftDeleteModel(models.Model):
 class PersonaBase(SoftDeleteModel):
     """Clase base abstracta para las personas del sistema académico."""
 
-    nombre = models.CharField(max_length=150)
-    documento = models.CharField(max_length=50, unique=True)
+    nombre = models.CharField(max_length=45)
+    documento = models.CharField(max_length=20, unique=True)
     edad = models.PositiveSmallIntegerField(
         validators=[MinValueValidator(0), MaxValueValidator(120)]
     )
@@ -64,9 +64,9 @@ class PersonaBase(SoftDeleteModel):
 class Profesor(PersonaBase):
     """Profesor registrado en el sistema académico."""
 
-    profesion = models.CharField(max_length=120)
-    codigo = models.CharField(max_length=50, unique=True)
-    especialidad = models.CharField(max_length=120)
+    profesion = models.CharField(max_length=60)
+    codigo = models.CharField(max_length=20, unique=True)
+    especialidad = models.CharField(max_length=60)
 
     class Meta:
         verbose_name = "Profesor"
@@ -80,9 +80,9 @@ class Profesor(PersonaBase):
 class Aprendiz(PersonaBase):
     """Aprendiz registrado en el sistema académico."""
 
-    correo = models.EmailField(max_length=254, unique=True)
-    telefono = models.CharField(max_length=30)
-    direccion = models.CharField(max_length=255)
+    correo = models.EmailField(max_length=100, unique=True)
+    telefono = models.CharField(max_length=20)
+    direccion = models.CharField(max_length=120)
 
     class Meta:
         verbose_name = "Aprendiz"
@@ -101,8 +101,8 @@ class Modalidad(SoftDeleteModel):
         COMPLEMENTARIA = "Formación Complementaria", "Formación Complementaria"
 
     tipo = models.CharField(max_length=40, choices=TipoModalidad.choices)
-    nivel = models.CharField(max_length=100, blank=True, default="")
-    certificacion = models.CharField(max_length=150, blank=True, default="")
+    nivel = models.CharField(max_length=45, blank=True, default="")
+    certificacion = models.CharField(max_length=60, blank=True, default="")
 
     class Meta:
         verbose_name = "Modalidad"
@@ -117,9 +117,9 @@ class Modalidad(SoftDeleteModel):
 class Curso(SoftDeleteModel):
     """Curso académico con modalidad y profesor responsable."""
 
-    codigo = models.CharField(max_length=50, unique=True)
-    nombre = models.CharField(max_length=150)
-    descripcion = models.TextField()
+    codigo = models.CharField(max_length=20, unique=True)
+    nombre = models.CharField(max_length=60)
+    descripcion = models.TextField(validators=[MaxLengthValidator(300)])
     duracion_horas = models.PositiveIntegerField(validators=[MinValueValidator(1)])
     modalidad = models.ForeignKey(
         Modalidad,
@@ -206,7 +206,7 @@ class Calificacion(SoftDeleteModel):
             MaxValueValidator(NOTA_MAXIMA),
         ],
     )
-    observacion = models.CharField(max_length=255, blank=True, default="")
+    observacion = models.CharField(max_length=120, blank=True, default="")
     creado_en = models.DateTimeField(auto_now_add=True)
 
     class Meta:
