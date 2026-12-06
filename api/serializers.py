@@ -22,9 +22,11 @@ class ProfesorSerializer(serializers.ModelSerializer):
             "profesion",
             "codigo",
             "especialidad",
+            "activo",
+            "eliminado_en",
             "creado_en",
         ]
-        read_only_fields = ["id", "creado_en"]
+        read_only_fields = ["id", "activo", "eliminado_en", "creado_en"]
 
     def validate_nombre(self, value):
         return _validar_texto_no_vacio(value, "nombre")
@@ -53,9 +55,11 @@ class AprendizSerializer(serializers.ModelSerializer):
             "correo",
             "telefono",
             "direccion",
+            "activo",
+            "eliminado_en",
             "creado_en",
         ]
-        read_only_fields = ["id", "creado_en"]
+        read_only_fields = ["id", "activo", "eliminado_en", "creado_en"]
 
     def validate_nombre(self, value):
         return _validar_texto_no_vacio(value, "nombre")
@@ -79,8 +83,8 @@ class AprendizSerializer(serializers.ModelSerializer):
 class ModalidadSerializer(serializers.ModelSerializer):
     class Meta:
         model = Modalidad
-        fields = ["id", "tipo", "nivel", "certificacion"]
-        read_only_fields = ["id"]
+        fields = ["id", "tipo", "nivel", "certificacion", "activo", "eliminado_en"]
+        read_only_fields = ["id", "activo", "eliminado_en"]
 
 
 class CursoSerializer(serializers.ModelSerializer):
@@ -101,9 +105,11 @@ class CursoSerializer(serializers.ModelSerializer):
             "modalidad_nombre",
             "profesor_responsable",
             "profesor_nombre",
+            "activo",
+            "eliminado_en",
             "creado_en",
         ]
-        read_only_fields = ["id", "creado_en"]
+        read_only_fields = ["id", "activo", "eliminado_en", "creado_en"]
 
     def validate_codigo(self, value):
         return _validar_texto_no_vacio(value, "codigo")
@@ -118,8 +124,8 @@ class CursoSerializer(serializers.ModelSerializer):
 class CalificacionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Calificacion
-        fields = ["id", "inscripcion", "nota", "observacion", "creado_en"]
-        read_only_fields = ["id", "creado_en"]
+        fields = ["id", "inscripcion", "nota", "observacion", "activo", "eliminado_en", "creado_en"]
+        read_only_fields = ["id", "activo", "eliminado_en", "creado_en"]
 
 
 def calcular_rendimiento_inscripcion(inscripcion: Inscripcion) -> dict:
@@ -178,8 +184,10 @@ class InscripcionSerializer(serializers.ModelSerializer):
             "cantidad_notas",
             "promedio",
             "estado_aprobacion",
+            "activo",
+            "eliminado_en",
         ]
-        read_only_fields = ["id"]
+        read_only_fields = ["id", "activo", "eliminado_en"]
 
     def get_cantidad_notas(self, obj) -> int:
         return obj.calificaciones.count()

@@ -4,7 +4,50 @@ from django.db import models
 from django.utils import timezone
 
 
-class PersonaBase(models.Model):
+class SoftDeleteQuerySet(models.QuerySet):
+    """QuerySet que implementa borrado lógico en operaciones masivas."""
+
+    def delete(self):
+        return super().update(activo=False, eliminado_en=timezone.now())
+
+    def hard_delete(self):
+        return super().delete()
+
+    def activos(self):
+        return self.filter(activo=True)
+
+
+class SoftDeleteManager(models.Manager):
+    """Manager por defecto que solo expone registros activos."""
+
+    def get_queryset(self):
+        return SoftDeleteQuerySet(self.model, using=self._db).filter(activo=True)
+
+
+class SoftDeleteModel(models.Model):
+    """Clase base abstracta para borrado lógico (soft delete)."""
+
+    activo = models.BooleanField(default=True, db_index=True)
+    eliminado_en = models.DateTimeField(null=True, blank=True)
+
+    objects = SoftDeleteManager()
+    all_objects = models.Manager()
+
+    class Meta:
+        abstract = True
+
+    def delete(self, using=None, keep_parents=False):
+        self.activo = False
+        self.eliminado_en = timezone.now()
+        self.save(update_fields=["activo", "eliminado_en"])
+
+    def restaurar(self):
+        self.activo = True
+        self.eliminado_en = None
+        self.save(update_fields=["activo", "eliminado_en"])
+
+
+class PersonaBase(SoftDeleteModel):
     """Clase base abstracta para las personas del sistema académico."""
 
     nombre = models.CharField(max_length=150)
@@ -50,7 +93,7 @@ class Aprendiz(PersonaBase):
         return f"{self.nombre} ({self.documento})"
 
 
-class Modalidad(models.Model):
+class Modalidad(SoftDeleteModel):
     """Modalidad de formación de un curso (Titulada o Complementaria)."""
 
     class TipoModalidad(models.TextChoices):
@@ -71,7 +114,7 @@ class Modalidad(models.Model):
         return f"{self.tipo} ({detalle})" if detalle else self.tipo
 
 
-class Curso(models.Model):
+class Curso(SoftDeleteModel):
     """Curso académico con modalidad y profesor responsable."""
 
     codigo = models.CharField(max_length=50, unique=True)
@@ -101,7 +144,7 @@ class Curso(models.Model):
         return f"[{self.codigo}] {self.nombre}"
 
 
-class Inscripcion(models.Model):
+class Inscripcion(SoftDeleteModel):
     """Relación muchos a muchos entre Aprendiz y Curso con fecha y estado."""
 
     class EstadoInscripcion(models.TextChoices):
@@ -133,6 +176,7 @@ class Inscripcion(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["aprendiz", "curso"],
+                condition=models.Q(activo=True),
                 name="unique_inscripcion_aprendiz_curso",
             )
         ]
@@ -141,7 +185,7 @@ class Inscripcion(models.Model):
         return f"{self.aprendiz.documento}_{self.curso.codigo} ({self.estado})"
 
 
-class Calificacion(models.Model):
+class Calificacion(SoftDeleteModel):
     """Nota registrada para una inscripción (rango 0.00 a 5.00)."""
 
     NOTA_MINIMA = Decimal("0.00")
