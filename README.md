@@ -1,130 +1,80 @@
-# Guía Paso a Paso: API Básica en Python con Django y PostgreSQL
+# API REST de Gestión Académica
 
-Esta guía explica cómo crear desde cero una API REST básica utilizando **Python**, **Django**, **Django REST Framework (DRF)** y **PostgreSQL**.
+API REST desarrollada con **Python**, **Django**, **Django REST Framework (DRF)**, **PostgreSQL** y **Docker** para administrar profesores, aprendices, modalidades de formación, cursos, inscripciones, calificaciones y cálculo de rendimiento académico.
 
 ---
 
-## 1\. Requisitos previos e instalación de Python
+## Tabla de contenido
 
-Antes de comenzar, asegúrate de tener instalado:
+1. [Arquitectura y tecnologías](#1-arquitectura-y-tecnologías)
+2. [Requisitos previos](#2-requisitos-previos)
+3. [Configuración de variables de entorno (`.env`)](#3-configuración-de-variables-de-entorno-env)
+4. [Instalación y ejecución](#4-instalación-y-ejecución)
+   - [Opción A: Con Docker Compose (recomendada)](#opción-a-con-docker-compose-recomendada)
+   - [Opción B: Entorno local con `venv` + PostgreSQL](#opción-b-entorno-local-con-venv--postgresql)
+5. [Modelo de datos y reglas de negocio](#5-modelo-de-datos-y-reglas-de-negocio)
+6. [Funcionalidades de la API](#6-funcionalidades-de-la-api)
+7. [Endpoints disponibles y ejemplos de uso](#7-endpoints-disponibles-y-ejemplos-de-uso)
+8. [Documentación interactiva (Swagger / ReDoc)](#8-documentación-interactiva-swagger--redoc)
+9. [Pruebas automatizadas](#9-pruebas-automatizadas)
+10. [Estructura del proyecto y flujo Git](#10-estructura-del-proyecto-y-flujo-git)
 
-- **Python 3.10 o superior**: verifica con `python --version` (o `python3 --version` en Ubuntu)  
-- **PostgreSQL** (incluye `psql` o pgAdmin) **o Docker**: verifica con `psql --version` o `docker --version`  
-- **Git** (opcional, para control de versiones)
+---
 
-Si aún no tienes Python o el soporte para entornos virtuales (`venv`), instálalo según tu sistema operativo:
+## 1. Arquitectura y tecnologías
 
-### Windows
+- **Lenguaje:** Python 3.13
+- **Framework Web / API:** Django 6.1 + Django REST Framework 3.18
+- **Base de datos:** PostgreSQL 16 (gestionada vía Django ORM y migraciones)
+- **Documentación OpenAPI:** `drf-spectacular` (Swagger UI y ReDoc)
+- **Contenedores:** Docker y Docker Compose (`api_django_web` + `postgres_api_django`)
 
-1. **Con `winget` (recomendado, desde PowerShell):**
+---
 
-   ```powershell
+## 2. Requisitos previos
 
-   winget install Python.Python.3.12
+Dependiendo de cómo ejecutes el proyecto:
 
-   ```
+- **Para Opción A (Docker Compose):**
+  - **Docker** y **Docker Compose** (Docker Desktop en Windows/macOS, o Docker Engine + `docker compose` en Linux).
+  - **Git** (opcional, para clonar y gestionar ramas).
+- **Para Opción B (Local sin contenedor para Django):**
+  - **Python 3.10 o superior** (en Ubuntu/Debian instala también `python3-venv`).
+  - **PostgreSQL 16** (en contenedor Docker o instalado localmente).
 
-   *(Cierra y vuelve a abrir PowerShell después de instalar para que se actualice el `PATH`).*
+Verifica tus herramientas:
 
-2. **Instalador oficial:** Descarga el instalador desde [python.org/downloads](https://www.python.org/downloads/) y asegúrate de marcar la casilla **"Add python.exe to PATH"** antes de pulsar *Install Now*.
-
-> **Nota (`venv` en Windows):** El módulo `venv` viene incluido por defecto con la instalación oficial de Python en Windows.
-
-Verifica la instalación:
-
+**Windows (PowerShell):**
 ```powershell
+docker --version
+docker compose version
 python --version
 ```
 
-&nbsp;
-
-### Ubuntu (y derivados basados en Debian)
-
-En Ubuntu, el módulo `venv` se distribuye en un paquete separado (`python3-venv`) que es obligatorio instalar para poder crear entornos virtuales:
-
+**Linux / macOS (bash/zsh):**
 ```sh
-sudo apt update
-sudo apt install -y python3 python3-pip python3-venv
-```
-
-Verifica la instalación:
-
-```sh
+docker --version
+docker compose version
 python3 --version
 ```
 
-### CachyOS (y derivados basados en Arch Linux)
+---
 
-En CachyOS / Arch Linux, el módulo `venv` ya viene incluido dentro del paquete principal `python`:
+## 3. Configuración de variables de entorno (`.env`)
 
+Crea tu archivo `.env` a partir de la plantilla `.env.example` en la raíz del proyecto:
+
+**Windows (PowerShell):**
+```powershell
+Copy-Item .env.example .env
+```
+
+**Linux / macOS:**
 ```sh
-sudo pacman -Syu python python-pip
+cp .env.example .env
 ```
 
-Verifica la instalación:
-
-```sh
-python --version
-```
-
----
-
-## 2\. Crear la carpeta del proyecto y el entorno virtual
-
-Abre una terminal (PowerShell en Windows o bash/zsh en Linux/macOS):
-
-```powershell
-# 1. Crear la carpeta del proyecto e ingresar a ella
-mkdir mi_api_django
-cd mi_api_django
-
-# 2. Crear el entorno virtual
-# En Windows / CachyOS:
-python -m venv venv
-# En Ubuntu:
-# python3 -m venv venv
-
-# 3. Activar el entorno virtual
-# En Windows (PowerShell):
-.\venv\Scripts\Activate.ps1
-# En Linux (Ubuntu / CachyOS) / macOS:
-# source venv/bin/activate
-```
-
-&nbsp;
-
-> **Nota (Windows PowerShell):** Si aparece un error de política de ejecución al activar `venv`, ejecuta primero:
-
-> ```powershell
-> Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
-> ```
-
----
-
-## 3\. Instalar dependencias
-
-Con el entorno virtual activado, instala Django, Django REST Framework, el conector de PostgreSQL (`psycopg`) y `python-dotenv` para manejar variables de entorno:
-
-```powershell
-pip install --upgrade pip
-pip install django djangorestframework psycopg[binary] python-dotenv
-```
-
-&nbsp;
-
-Guarda las dependencias en un archivo `requirements.txt`:
-
-```powershell
-pip freeze > requirements.txt
-```
-
-&nbsp;
-
----
-
-## 4\. Configurar variables de entorno (`.env.example` y `.env`)
-
-1. Crea una plantilla `.env.example` en la raíz del proyecto (junto a `manage.py`) para documentar las variables requeridas sin incluir credenciales reales en Git:
+Edita `.env` con tus valores:
 
 ```env
 SECRET_KEY=cambia-esta-clave-secreta-en-produccion
@@ -135,603 +85,262 @@ DB_NAME=api_django_db
 DB_USER=api_user
 DB_PASSWORD=tu_password_segura
 DB_HOST=localhost
-DB_PORT=5432
+DB_PORT=5433
 
-# Variables para el contenedor Docker de PostgreSQL (--env-file .env)
+# Variables para el contenedor PostgreSQL
 POSTGRES_DB=api_django_db
 POSTGRES_USER=api_user
 POSTGRES_PASSWORD=tu_password_segura
 ```
 
-&nbsp;
-
-2. A partir de esa plantilla, crea tu archivo `.env` (que sí está excluido en `.gitignore`) con los valores reales de tu entorno:
-
-```sh
-# En Linux / macOS / Git Bash:
-cp .env.example .env
-# En Windows (PowerShell):
-# Copy-Item .env.example .env
-```
+> **Nota sobre puertos (`5432` vs `5433`):** `docker-compose.yml` expone PostgreSQL en `${DB_PORT:-5433}:5432`. Si ya tienes otro PostgreSQL corriendo localmente en el puerto `5432`, usar `DB_PORT=5433` evita conflictos. Dentro de la red interna de Docker, el servicio `web` se conecta automáticamente a `db:5432` sin necesidad de cambiar tu `.env`.
 
 ---
 
-## 5\. Crear la base de datos en PostgreSQL
+## 4. Instalación y ejecución
 
-Puedes levantar PostgreSQL usando **Docker** (Opción A) o conectarte a una **instalación local** (Opción B).
+### Opción A: Con Docker Compose (recomendada)
 
-### Opción A: Crear un contenedor Docker con PostgreSQL
+Esta opción levanta tanto la base de datos (`postgres_api_django`) como la API (`api_django_web`) y ejecuta las migraciones automáticamente al iniciar.
 
-1. Asegúrate de que las credenciales en `.env` (`DB_NAME`, `DB_USER`, `DB_PASSWORD`) coincidan exactamente con las que pasarás al contenedor (`POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`).
+1. **Construir e iniciar los contenedores (Windows, Linux y macOS):**
+   ```sh
+   docker compose up -d --build
+   ```
 
-> **Nota (puerto `5432` ocupado):** Si tienes PostgreSQL instalado localmente en Ubuntu/Linux y ya está usando el puerto `5432`, detén el servicio local antes de iniciar el contenedor para evitar conflictos de conexión o autenticación:
+2. **Verificar que ambos contenedores estén activos:**
+   ```sh
+   docker compose ps
+   ```
 
-```sh
-sudo systemctl stop postgresql
-```
+3. **Crear un superusuario para acceder a `/admin/` (opcional):**
+   ```sh
+   docker compose exec web python manage.py createsuperuser
+   ```
 
-2. Si ya existe un contenedor previo llamado `postgres_api_django` y deseas recrearlo, elimínalo primero:
+4. **Comandos útiles de Docker Compose:**
+   ```sh
+   # Ver logs en tiempo real
+   docker compose logs -f
 
-```sh
-docker rm -f postgres_api_django
-# Opcional (solo si también quieres borrar los datos guardados y empezar de cero):
-# docker volume rm postgres_api_data
-```
+   # Detener los contenedores (conserva los datos en el volumen)
+   docker compose down
 
-3. Ejecuta el siguiente comando para crear e iniciar el contenedor con la base de datos, el usuario y el puerto (`5432`) configurados para este proyecto:
+   # Reconstruir tras cambios en requirements.txt o Dockerfile
+   docker compose up -d --build
+   ```
 
-**En Linux / macOS / Git Bash:**
+La API quedará disponible en `http://127.0.0.1:8000/`.
 
-```sh
-docker run -d \
-  --name postgres_api_django \
-  -e POSTGRES_DB=api_django_db \
-  -e POSTGRES_USER=api_user \
-  -e POSTGRES_PASSWORD=tu_password_segura \
-  -p 5432:5432 \
-  -v postgres_api_data:/var/lib/postgresql/data \
-  postgres:16
-```
+---
 
-**En Windows (PowerShell):**
+### Opción B: Entorno local con `venv` + PostgreSQL
 
-```powershell
-docker run -d `
-  --name postgres_api_django `
-  -e POSTGRES_DB=api_django_db `
-  -e POSTGRES_USER=api_user `
-  -e POSTGRES_PASSWORD=tu_password_segura `
-  -p 5432:5432 `
-  -v postgres_api_data:/var/lib/postgresql/data `
-  postgres:16
-```
+Si prefieres ejecutar Django directamente en tu máquina y usar Docker (o una instalación local) solo para PostgreSQL:
 
-&nbsp;
+1. **Crear y activar el entorno virtual:**
 
-**Si prefieres tomar las credenciales directamente desde tu `.env`** (funciona igual en Linux, macOS y PowerShell):
-
-```sh
-docker run -d \
-  --name postgres_api_django \
-  --env-file .env \
-  -p 5432:5432 \
-  -v postgres_api_data:/var/lib/postgresql/data \
-  postgres:16
-```
-
-Comandos útiles para gestionar el contenedor:
-
-```sh
-# Verificar que está corriendo
-docker ps
-
-# Detener o volver a iniciar el contenedor
-docker stop postgres_api_django
-docker start postgres_api_django
-
-# Eliminar el contenedor (si está corriendo, -f lo detiene y lo elimina)
-docker rm -f postgres_api_django
-
-# Conectarse a la consola psql dentro del contenedor (opcional)
-docker exec -it postgres_api_django psql -U api_user -d api_django_db
-```
-
-#### ¿Qué pasa si falla la creación del contenedor?
-
-Si al ejecutar `docker run` aparece el error `failed to bind host port ... 5432/tcp: address already in use`:
-
-- Significa que el puerto `5432` ya está ocupado por otro PostgreSQL (local en Ubuntu/Windows o en otro contenedor).  
-- Ten en cuenta que Docker **sí alcanza a crear el contenedor en estado detenido**; si vuelves a ejecutar `docker run` sin eliminarlo, fallará indicando que el nombre `postgres_api_django` ya está en uso.
-
-Puedes resolverlo de dos maneras:
-
-1. **Liberar el puerto `5432` e iniciar el contenedor ya creado:**
-
-```sh
-sudo systemctl stop postgresql
-docker start postgres_api_django
-```
-
-   *(En Windows, detén el servicio de PostgreSQL desde `services.msc` si está activo).*
-
-2. **Usar otro puerto en tu máquina (ej. `5433`) sin detener tu otro PostgreSQL (usando `.env`):**
-
-   **En Linux / macOS / Git Bash:**
-
-```sh
-docker rm -f postgres_api_django
-docker run -d \
-  --name postgres_api_django \
-  --env-file .env \
-  -p 5433:5432 \
-  -v postgres_api_data:/var/lib/postgresql/data \
-  postgres:16
-```
-
-   **En Windows (PowerShell):**
-
+   **Windows (PowerShell):**
    ```powershell
+   python -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   ```
+   *(Si PowerShell bloquea la activación, ejecuta una vez: `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`).*
 
-   Get-Content .env | Where-Object { $_ -match '=' -and $_ -notmatch '^#' } | ForEach-Object { $k, $v = $_ -split '=', 2; [Environment]::SetEnvironmentVariable($k.Trim(), $v.Trim(), "Process") }
+   **Linux (Ubuntu/Debian/Arch) / macOS:**
+   ```sh
+   # En Ubuntu/Debian, asegúrate de tener python3-venv:
+   # sudo apt update && sudo apt install -y python3-venv
 
-   
-
-   docker rm -f postgres_api_django
-
-   
-
-   docker run -d `
-
-     --name postgres_api_django `
-
-     -e POSTGRES_DB="$env:DB_NAME" `
-
-     -e POSTGRES_USER="$env:DB_USER" `
-
-     -e POSTGRES_PASSWORD="$env:DB_PASSWORD" `
-
-     -p 5433:5432 `
-
-     -v postgres_api_data:/var/lib/postgresql/data `
-
-     postgres:16
-
+   python3 -m venv .venv
+   source .venv/bin/activate
    ```
 
-   **En Windows (CMD / Símbolo del sistema):** En CMD se utiliza el acento circunflejo (`^`) para los saltos de línea y el bucle `for /f` carga las variables del archivo `.env`:
-
-   ```cmd
-
-   for /f "usebackq tokens=1,2 delims==" %A in (".env") do set %A=%B
-
-   
-
-   docker rm -f postgres_api_django
-
-   
-
-   docker run -d ^
-
-     --name postgres_api_django ^
-
-     -e POSTGRES_DB="%DB_NAME%" ^
-
-     -e POSTGRES_USER="%DB_USER%" ^
-
-     -e POSTGRES_PASSWORD="%DB_PASSWORD%" ^
-
-     -p 5433:5432 ^
-
-     -v postgres_api_data:/var/lib/postgresql/data ^
-
-     postgres:16
-
+2. **Instalar dependencias:**
+   ```sh
+   pip install --upgrade pip
+   pip install -r requirements.txt
    ```
 
-   Y actualiza `DB_PORT=5433` en tu archivo `.env`.
+3. **Levantar solo la base de datos PostgreSQL en Docker (si no usas Postgres local):**
+   ```sh
+   docker compose up -d db
+   ```
+   *(Si usas un PostgreSQL local en el puerto `5432`, ajusta `DB_PORT=5432` en `.env`. En Linux, si deseas detener un PostgreSQL local que ocupe el puerto: `sudo systemctl stop postgresql`; en Windows hazlo desde `services.msc`).*
 
-### Opción B: PostgreSQL instalado localmente
-
-Conéctate a PostgreSQL usando `psql` (o desde **pgAdmin**):
-
-```powershell
-psql -U postgres
-```
-
-&nbsp;
-
-Dentro de la consola de PostgreSQL, crea la base de datos y un usuario dedicado:
-
-```sql
-CREATE DATABASE api_django_db;
-CREATE USER api_user WITH PASSWORD 'tu_password_segura';
-ALTER ROLE api_user SET client_encoding TO 'utf8';
-ALTER ROLE api_user SET default_transaction_isolation TO 'read committed';
-ALTER ROLE api_user SET timezone TO 'UTC';
-GRANT ALL PRIVILEGES ON DATABASE api_django_db TO api_user;
-
--- En PostgreSQL 15+, otorga permisos sobre el esquema public:
-\c api_django_db
-GRANT ALL ON SCHEMA public TO api_user;
-\q
-```
+4. **Aplicar migraciones y arrancar el servidor:**
+   ```sh
+   python manage.py migrate
+   python manage.py createsuperuser   # opcional
+   python manage.py runserver
+   ```
 
 ---
 
-## 6\. Crear el proyecto Django y la aplicación
+## 5. Modelo de datos y reglas de negocio
 
-Crea el proyecto base llamado `config` en el directorio actual (`.` evita crear una carpeta duplicada) y una app llamada `api`:
+Todas las tablas se gestionan mediante **Django ORM** y migraciones individuales en `api/migrations/`:
 
-```powershell
-django-admin startproject config .
-python manage.py startapp api
-```
+| Entidad | Descripción y campos principales | Reglas / Restricciones |
+| :--- | :--- | :--- |
+| **`Profesor`** | Hereda de `PersonaBase` (`nombre`, `documento`, `edad`) + `profesion`, `codigo`, `especialidad`. | `documento` y `codigo` únicos; `edad` entre `0` y `120`. |
+| **`Aprendiz`** | Hereda de `PersonaBase` + `correo`, `telefono`, `direccion`. | `documento` y `correo` únicos; `edad` entre `0` y `120`; formato válido de teléfono y correo. |
+| **`Modalidad`** | `tipo` (`Formación Titulada` / `Formación Complementaria`), `nivel`, `certificacion`. | Protegida ante borrado físico si tiene cursos (`PROTECT`). |
+| **`Curso`** | `codigo`, `nombre`, `descripcion`, `duracion_horas`, `modalidad`, `profesor_responsable`. | `codigo` único; `duracion_horas >= 1`; `profesor_responsable` opcional. |
+| **`Inscripcion`** | Relación muchos a muchos entre `Aprendiz` y `Curso`, con `fecha` y `estado` (`Activa`, `Completada`, `Cancelada`). | Un aprendiz solo puede tener una inscripción **activa** por curso (`unique_inscripcion_aprendiz_curso`). |
+| **`Calificacion`** | `inscripcion`, `nota`, `observacion`, `creado_en`. | `nota` decimal entre `0.00` y `5.00`. |
 
-&nbsp;
-
-La estructura resultante será:
-
-```
-mi_api_django/
-├── api/
-│   ├── migrations/
-│   ├── __init__.py
-│   ├── admin.py
-│   ├── apps.py
-│   ├── models.py
-│   ├── serializers.py   (lo crearemos)
-│   ├── tests.py
-│   ├── urls.py          (lo crearemos)
-│   └── views.py
-├── config/
-│   ├── __init__.py
-│   ├── asgi.py
-│   ├── settings.py
-│   ├── urls.py
-│   └── wsgi.py
-├── .env                 (ya creado)
-├── .env.example
-├── .gitignore
-├── manage.py
-└── requirements.txt
-```
+### Cálculo de rendimiento académico
+- Se requieren **mínimo 3 calificaciones activas** por inscripción para calcular el promedio (redondeado a 2 decimales).
+- Si tiene menos de 3 notas, el estado es `Pendiente (X/3 notas)` y `promedio` es `null`.
+- Con 3 o más notas: `Aprobado` si `promedio >= 3.00`, o `Reprobado` si `promedio < 3.00`.
 
 ---
 
-## 7\. Configurar `config/settings.py`
+## 6. Funcionalidades de la API
 
-Edita `config/settings.py` para cargar `.env`, registrar `rest_framework` y `api`, y conectar PostgreSQL:
+### Soft Delete (borrado lógico)
+- Ningún `DELETE` elimina filas físicamente de PostgreSQL ni borra registros relacionados en cascada.
+- Al eliminar un registro, se marca `activo = False` y se guarda la fecha en `eliminado_en`.
+- Todas las consultas de la API (`GET`) filtran automáticamente `activo = True`.
+- Para reactivar un registro desactivado, usa `POST /api/<recurso>/{id}/restaurar/` o la acción **Restaurar registros seleccionados** en `/admin/`.
 
-```py
-import os
-from pathlib import Path
-from dotenv import load_dotenv
+### Paginación
+- Los listados devuelven resultados paginados con **`20` elementos por página** (`PageNumberPagination`: campos `count`, `next`, `previous`, `results`).
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / ".env")
-
-SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-clave-temporal")
-DEBUG = os.getenv("DEBUG", "True").lower() == "true"
-ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
-
-INSTALLED_APPS = [
-    "django.contrib.admin",
-    "django.contrib.auth",
-    "django.contrib.contenttypes",
-    "django.contrib.sessions",
-    "django.contrib.messages",
-    "django.contrib.staticfiles",
-    # Terceros
-    "rest_framework",
-    # Apps locales
-    "api",
-]
-
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("DB_NAME", "api_django_db"),
-        "USER": os.getenv("DB_USER", "api_user"),
-        "PASSWORD": os.getenv("DB_PASSWORD", "tu_password_segura"),
-        "HOST": os.getenv("DB_HOST", "localhost"),
-        "PORT": os.getenv("DB_PORT", "5432"),
-    }
-}
-```
+### Throttling (Rate Limiting)
+Para proteger la base de datos frente a ráfagas excesivas desde un mismo cliente:
+- **Usuarios anónimos:** máximo **`60` peticiones por minuto** por IP (`AnonRateThrottle`).
+- **Usuarios autenticados:** máximo **`200` peticiones por minuto** (`UserRateThrottle`).
+- Al superar el límite, la API responde **`429 Too Many Requests`**.
 
 ---
 
-## 8\. Crear el Modelo, Serializer, Vista y Rutas
+## 7. Endpoints disponibles y ejemplos de uso
 
-### 8.1 Modelo (`api/models.py`)
+| Método | Endpoint | Descripción |
+| :--- | :--- | :--- |
+| `GET` | `/api/health/` | Verifica el estado de la API |
+| `GET` / `POST` | `/api/profesores/` | Lista o crea profesores |
+| `GET` / `PUT` / `PATCH` / `DELETE` | `/api/profesores/{id}/` | Consulta, actualiza o desactiva un profesor |
+| `POST` | `/api/profesores/{id}/restaurar/` | Restaura un profesor desactivado *(disponible en todos los recursos)* |
+| `GET` / `POST` | `/api/aprendices/` | Lista o crea aprendices |
+| `GET` / `PUT` / `PATCH` / `DELETE` | `/api/aprendices/{id}/` | Consulta, actualiza o desactiva un aprendiz |
+| `GET` / `POST` | `/api/modalidades/` | Lista o crea modalidades |
+| `GET` / `PUT` / `PATCH` / `DELETE` | `/api/modalidades/{id}/` | Consulta, actualiza o desactiva una modalidad |
+| `GET` / `POST` | `/api/cursos/` | Lista o crea cursos |
+| `GET` / `PUT` / `PATCH` / `DELETE` | `/api/cursos/{id}/` | Consulta, actualiza o desactiva un curso |
+| `GET` / `POST` | `/api/inscripciones/` | Lista o crea inscripciones |
+| `GET` / `PUT` / `PATCH` / `DELETE` | `/api/inscripciones/{id}/` | Consulta, actualiza o desactiva una inscripción |
+| `GET` | `/api/inscripciones/{id}/rendimiento/` | Promedio y estado de aprobación de una inscripción |
+| `GET` / `POST` | `/api/calificaciones/` | Lista o registra calificaciones |
+| `GET` / `PUT` / `PATCH` / `DELETE` | `/api/calificaciones/{id}/` | Consulta, actualiza o desactiva una calificación |
+| `GET` | `/api/rendimiento/` | Informe de rendimiento de todas las inscripciones activas |
 
-Define un modelo de ejemplo, por ejemplo `Producto`:
+### Ejemplos rápidos
 
-```py
-from django.db import models
+#### 1. Verificar estado (`GET /api/health/`)
 
-
-class Producto(models.Model):
-    nombre = models.CharField(max_length=120)
-    descripcion = models.TextField(blank=True, default="")
-    precio = models.DecimalField(max_digits=10, decimal_places=2)
-    activo = models.BooleanField(default=True)
-    creado_en = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["-creado_en"]
-
-    def __str__(self):
-        return self.nombre
-```
-
-### 8.2 Serializer (`api/serializers.py`)
-
-Crea el archivo `api/serializers.py` para convertir el modelo a JSON y validar datos de entrada:
-
-```py
-from rest_framework import serializers
-from .models import Producto
-
-
-class ProductoSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Producto
-        fields = ["id", "nombre", "descripcion", "precio", "activo", "creado_en"]
-        read_only_fields = ["id", "creado_en"]
-```
-
-### 8.3 Vistas (`api/views.py`)
-
-Usa `ModelViewSet` para obtener automáticamente las operaciones CRUD (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`):
-
-```py
-from rest_framework import viewsets
-from rest_framework.decorators import api_view
-from rest_framework.response import Response
-from .models import Producto
-from .serializers import ProductoSerializer
-
-
-@api_view(["GET"])
-def health_check(request):
-    return Response({"status": "ok", "mensaje": "API Django + PostgreSQL funcionando"})
-
-
-class ProductoViewSet(viewsets.ModelViewSet):
-    queryset = Producto.objects.all()
-    serializer_class = ProductoSerializer
-```
-
-### 8.4 Rutas de la app (`api/urls.py`)
-
-Crea `api/urls.py`:
-
-```py
-from django.urls import include, path
-from rest_framework.routers import DefaultRouter
-from .views import ProductoViewSet, health_check
-
-router = DefaultRouter()
-router.register(r"productos", ProductoViewSet, basename="producto")
-
-urlpatterns = [
-    path("health/", health_check, name="health-check"),
-    path("", include(router.urls)),
-]
-```
-
-### 8.5 Rutas principales (`config/urls.py`)
-
-Incluye las rutas de `api` bajo el prefijo `/api/`:
-
-```py
-from django.contrib import admin
-from django.urls import include, path
-
-urlpatterns = [
-    path("admin/", admin.site.urls),
-    path("api/", include("api.urls")),
-]
-```
-
-### 8.6 Registrar el modelo en el panel de administración (`api/admin.py`)
-
-Para que la entidad `Producto` sea visible y editable desde `/admin/`, regístrala en `api/admin.py`:
-
-```py
-from django.contrib import admin
-from .models import Producto
-
-
-@admin.register(Producto)
-class ProductoAdmin(admin.ModelAdmin):
-    list_display = ("id", "nombre", "precio", "activo", "creado_en")
-    list_filter = ("activo",)
-    search_fields = ("nombre", "descripcion")
-```
-
----
-
-## 9\. Ejecutar migraciones y levantar el servidor
-
-Aplica las migraciones en PostgreSQL, crea un superusuario (opcional, para acceder a `/admin/`) e inicia el servidor de desarrollo:
-
-```powershell
-python manage.py makemigrations
-python manage.py migrate
-python manage.py createsuperuser
-python manage.py runserver
-```
-
-&nbsp;
-
-El servidor quedará disponible en: `http://127.0.0.1:8000/`
-
----
-
-## 10\. Probar la API
-
-### Endpoints disponibles
-
-| Método | URL | Descripción |
-| :---- | :---- | :---- |
-| `GET` | `/api/health/` | Verifica que la API responde |
-| `GET` | `/api/productos/` | Lista todos los productos |
-| `POST` | `/api/productos/` | Crea un nuevo producto |
-| `GET` | `/api/productos/{id}/` | Obtiene un producto por ID |
-| `PUT` / `PATCH` | `/api/productos/{id}/` | Actualiza un producto |
-| `DELETE` | `/api/productos/{id}/` | Elimina un producto |
-
-### Ejemplos con PowerShell (`Invoke-RestMethod`) o `curl`
-
-**1\. Health check:**
-
-```powershell
+**Linux / macOS:**
+```sh
 curl http://127.0.0.1:8000/api/health/
 ```
 
-&nbsp;
-
-**2\. Crear un producto (`POST`):**
-
+**Windows (PowerShell):**
 ```powershell
-curl -X POST http://127.0.0.1:8000/api/productos/ `
-  -H "Content-Type: application/json" `
-  -d '{"nombre": "Teclado Mecánico", "descripcion": "Switch rojo", "precio": "79.99", "activo": true}'
+Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/health/"
 ```
 
-&nbsp;
+#### 2. Crear un profesor (`POST /api/profesores/`)
 
-**3\. Listar productos (`GET`):**
+**Linux / macOS:**
+```sh
+curl -X POST http://127.0.0.1:8000/api/profesores/ \
+  -H "Content-Type: application/json" \
+  -d '{"nombre":"Carlos Julio","documento":"1001","edad":35,"profesion":"Ingeniero","codigo":"PROF-01","especialidad":"Python"}'
+```
 
+**Windows (PowerShell):**
 ```powershell
-curl http://127.0.0.1:8000/api/productos/
+$body = [System.Text.Encoding]::UTF8.GetBytes('{"nombre":"Carlos Julio","documento":"1001","edad":35,"profesion":"Ingeniero","codigo":"PROF-01","especialidad":"Python"}')
+Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/profesores/" -Method Post -ContentType "application/json; charset=utf-8" -Body $body
 ```
 
-&nbsp;
+#### 3. Desactivar (Soft Delete) y restaurar (`DELETE` / `POST`)
 
-También puedes abrir `http://127.0.0.1:8000/api/productos/` directamente en tu navegador para usar la interfaz interactiva de Django REST Framework.
-
----
-
-## 11\. Configurar hosts permitidos (`ALLOWED_HOSTS`) para un front-end externo
-
-Si vas a consumir la API desde otro equipo en la red local o desde un servidor externo, debes permitir la IP o dominio de tu API y exponer el servidor en la red:
-
-1. **Actualizar `ALLOWED_HOSTS` en `.env`:** Agrega la IP (o dominio) del equipo donde corre Django, separada por comas y sin espacios. Por ejemplo, si tu API corre en `192.168.1.50`:
-
-   ```env
-
-   ALLOWED_HOSTS=127.0.0.1,localhost,192.168.1.50
-
-   ```
-
-   > *(Solo para pruebas rápidas en desarrollo puedes usar `ALLOWED_HOSTS=*`, pero en producción especifica siempre los hosts exactos).*
-
-2. **Iniciar Django escuchando en todas las interfaces de red (`0.0.0.0`):** Por defecto `runserver` solo acepta conexiones locales (`127.0.0.1`). Para aceptar peticiones desde otro equipo, ejecuta:
-
+**Linux / macOS:**
 ```sh
-python manage.py runserver 0.0.0.0:8000
+curl -X DELETE http://127.0.0.1:8000/api/profesores/1/
+curl -X POST http://127.0.0.1:8000/api/profesores/1/restaurar/
 ```
 
-   Asegúrate también de que el puerto `8000` esté permitido en el firewall del equipo servidor.
-
-3. **Nota sobre CORS (si el front-end corre en un navegador web):** `ALLOWED_HOSTS` valida el host donde corre Django, pero si el front-end está en otro origen (por ejemplo `http://192.168.1.80:5173`), el navegador exigirá cabeceras CORS. Para habilitarlas:
-
-```sh
-pip install django-cors-headers
-```
-
-   Y en `config/settings.py`:
-
-```py
-INSTALLED_APPS = [
-    # ...
-    "corsheaders",
-]
-
-MIDDLEWARE = [
-    "corsheaders.middleware.CorsMiddleware",
-    "django.middleware.security.SecurityMiddleware",
-    # ... resto de middlewares
-]
-
-CORS_ALLOWED_ORIGINS = [
-    "http://192.168.1.80:5173",
-]
+**Windows (PowerShell):**
+```powershell
+Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/profesores/1/" -Method Delete
+Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/profesores/1/restaurar/" -Method Post
 ```
 
 ---
 
-## 12\. Documentación interactiva con Swagger (`drf-spectacular`)
+## 8. Documentación interactiva (Swagger / ReDoc)
 
-Para generar documentación interactiva con **Swagger UI** (y **ReDoc**) compatible con Django REST Framework:
+Con el servidor iniciado, puedes explorar y probar todos los endpoints desde el navegador:
 
-1. **Instalar `drf-spectacular` (con el entorno virtual activado):**
-
-```sh
-pip install drf-spectacular
-pip freeze > requirements.txt
-```
-
-2. **Configurar `config/settings.py`:** Agrega `"drf_spectacular"` a `INSTALLED_APPS` y configura `REST_FRAMEWORK` y `SPECTACULAR_SETTINGS`:
-
-```py
-INSTALLED_APPS = [
-    # ...
-    "rest_framework",
-    "drf_spectacular",
-    "api",
-]
-
-REST_FRAMEWORK = {
-    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-}
-
-SPECTACULAR_SETTINGS = {
-    "TITLE": "API de Productos",
-    "DESCRIPTION": "Documentación interactiva de la API REST con Django y PostgreSQL",
-    "VERSION": "1.0.0",
-}
-```
-
-3. **Agregar las rutas en `config/urls.py`:**
-
-```py
-from django.contrib import admin
-from django.urls import include, path
-from drf_spectacular.views import (
-    SpectacularAPIView,
-    SpectacularRedocView,
-    SpectacularSwaggerView,
-)
-
-urlpatterns = [
-    path("admin/", admin.site.urls),
-    path("api/", include("api.urls")),
-    # Esquema OpenAPI y documentación
-    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
-    path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
-    path("api/redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
-]
-```
-
-4. **Acceder a la documentación:** Con el servidor iniciado (`python manage.py runserver`), abre en tu navegador:
-
-   - **Swagger UI:** `http://127.0.0.1:8000/api/docs/`  
-   - **ReDoc:** `http://127.0.0.1:8000/api/redoc/`  
-   - **Esquema OpenAPI:** `http://127.0.0.1:8000/api/schema/`
+- **Swagger UI:** `http://127.0.0.1:8000/api/docs/`
+- **ReDoc:** `http://127.0.0.1:8000/api/redoc/`
+- **Esquema OpenAPI (YAML/JSON):** `http://127.0.0.1:8000/api/schema/`
+- **Panel de administración Django:** `http://127.0.0.1:8000/admin/`
 
 ---
 
-## 13\. Resumen de archivos incluidos en esta carpeta
+## 9. Pruebas automatizadas
 
-En esta carpeta (`pytthon/`) también se incluye la estructura base lista para usar:
+La suite en [api/tests.py](api/tests.py) incluye **8 pruebas** que validan: `health_check`, flujo completo de inscripción/calificaciones/rendimiento, validación de notas (`0.00–5.00`), disponibilidad de Swagger/OpenAPI, paginación, throttling (`429`), soft delete (conservando relaciones) y restauración de registros.
 
-- `requirements.txt`: dependencias del proyecto.  
-- `.env.example`: plantilla de variables de entorno.  
-- `.gitignore`: archivos excluidos de Git (`venv/`, `.env`, `__pycache__/`).  
-- `manage.py`: utilidad de comandos de Django.  
-- `config/`: configuración principal del proyecto Django con PostgreSQL.  
-- `api/`: aplicación de ejemplo con modelo `Producto`, serializer, vista CRUD y rutas.
+**Con Docker Compose (Windows, Linux y macOS):**
+```sh
+docker compose exec web python manage.py test
+```
+
+**En entorno local (con `.venv` activado):**
+```sh
+python manage.py test
+```
+
+---
+
+## 10. Estructura del proyecto y flujo Git
+
+```text
+api_python/
+├── api/
+│   ├── migrations/              # Migraciones ORM individuales por modelo (0001 a 0009)
+│   ├── __init__.py
+│   ├── admin.py                 # Panel Admin con soporte para ver y restaurar inactivos
+│   ├── apps.py
+│   ├── models.py                # SoftDeleteModel, PersonaBase y entidades académicas
+│   ├── serializers.py           # Serializers, validaciones y cálculo de rendimiento
+│   ├── tests.py                 # Suite de 8 pruebas automatizadas
+│   ├── urls.py                  # Rutas de la API
+│   └── views.py                 # ViewSets con Soft Delete, restauración y rendimiento
+├── config/
+│   ├── __init__.py
+│   ├── asgi.py
+│   ├── settings.py              # PostgreSQL, DRF (throttling/paginación) y drf-spectacular
+│   ├── urls.py                  # /admin/, /api/, /api/docs/, /api/redoc/, /api/schema/
+│   └── wsgi.py
+├── .dockerignore
+├── .env.example
+├── .gitignore
+├── docker-compose.yml
+├── Dockerfile
+├── manage.py
+├── README.md
+└── requirements.txt
+```
+
+### Flujo de ramas
+El repositorio trabaja con 3 ramas principales:
+- `develop`: desarrollo e integración de nuevas funcionalidades.
+- `QA`: validación y pruebas previas a producción (recibe Pull Requests desde `develop`).
+- `main`: versión estable lista para entrega/producción (recibe Pull Requests desde `QA`).
