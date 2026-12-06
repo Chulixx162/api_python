@@ -126,3 +126,52 @@ class GestionAcademicaAPITests(APITestCase):
         self.assertTrue(res_restaurar.data["activo"])
         self.assertIsNone(res_restaurar.data["eliminado_en"])
         self.assertEqual(self.client.get("/api/profesores/").data["count"], 1)
+
+    def test_validacion_longitud_maxima_campos(self):
+        # Nombre > 45 caracteres rechazado en Profesor y Aprendiz
+        res_prof = self.client.post(
+            "/api/profesores/",
+            {
+                "nombre": "A" * 46,
+                "documento": "9999",
+                "edad": 30,
+                "profesion": "Ingeniero",
+                "codigo": "P-99",
+                "especialidad": "Python",
+            },
+            format="json",
+        )
+        self.assertEqual(res_prof.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("nombre", res_prof.data)
+
+        res_apr = self.client.post(
+            "/api/aprendices/",
+            {
+                "nombre": "B" * 46,
+                "documento": "D" * 21,
+                "edad": 20,
+                "correo": f"{'c' * 95}@x.com",
+                "telefono": "1" * 21,
+                "direccion": "Z" * 121,
+            },
+            format="json",
+        )
+        self.assertEqual(res_apr.status_code, status.HTTP_400_BAD_REQUEST)
+        for campo in ("nombre", "documento", "correo", "telefono", "direccion"):
+            self.assertIn(campo, res_apr.data)
+
+        # Curso: codigo > 20, nombre > 60, descripcion > 300
+        res_cur = self.client.post(
+            "/api/cursos/",
+            {
+                "codigo": "C" * 21,
+                "nombre": "N" * 61,
+                "descripcion": "X" * 301,
+                "duracion_horas": 40,
+                "modalidad": self.modalidad.id,
+            },
+            format="json",
+        )
+        self.assertEqual(res_cur.status_code, status.HTTP_400_BAD_REQUEST)
+        for campo in ("codigo", "nombre", "descripcion"):
+            self.assertIn(campo, res_cur.data)
