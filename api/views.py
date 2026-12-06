@@ -1,3 +1,4 @@
+from django.shortcuts import get_object_or_404
 from rest_framework import viewsets
 from rest_framework.decorators import action, api_view
 from rest_framework.response import Response
@@ -25,7 +26,7 @@ def health_check(request):
 
 @api_view(["GET"])
 def informe_rendimiento(request):
-    """Genera el informe de rendimiento académico de todas las inscripciones."""
+    """Genera el informe de rendimiento académico de todas las inscripciones activas."""
     inscripciones = Inscripcion.objects.select_related("aprendiz", "curso").prefetch_related(
         "calificaciones"
     )
@@ -33,27 +34,40 @@ def informe_rendimiento(request):
     return Response(datos)
 
 
-class ProfesorViewSet(viewsets.ModelViewSet):
+class SoftDeleteModelViewSet(viewsets.ModelViewSet):
+    """ViewSet base que aplica borrado lógico y permite restaurar registros desactivados."""
+
+    @action(detail=True, methods=["post"])
+    def restaurar(self, request, pk=None):
+        """Reactiva un registro previamente desactivado mediante soft delete."""
+        modelo = self.get_queryset().model
+        instancia = get_object_or_404(modelo.all_objects, pk=pk)
+        instancia.restaurar()
+        serializer = self.get_serializer(instancia)
+        return Response(serializer.data)
+
+
+class ProfesorViewSet(SoftDeleteModelViewSet):
     queryset = Profesor.objects.all()
     serializer_class = ProfesorSerializer
 
 
-class AprendizViewSet(viewsets.ModelViewSet):
+class AprendizViewSet(SoftDeleteModelViewSet):
     queryset = Aprendiz.objects.all()
     serializer_class = AprendizSerializer
 
 
-class ModalidadViewSet(viewsets.ModelViewSet):
+class ModalidadViewSet(SoftDeleteModelViewSet):
     queryset = Modalidad.objects.all()
     serializer_class = ModalidadSerializer
 
 
-class CursoViewSet(viewsets.ModelViewSet):
+class CursoViewSet(SoftDeleteModelViewSet):
     queryset = Curso.objects.select_related("modalidad", "profesor_responsable").all()
     serializer_class = CursoSerializer
 
 
-class InscripcionViewSet(viewsets.ModelViewSet):
+class InscripcionViewSet(SoftDeleteModelViewSet):
     queryset = (
         Inscripcion.objects.select_related("aprendiz", "curso")
         .prefetch_related("calificaciones")
@@ -68,7 +82,7 @@ class InscripcionViewSet(viewsets.ModelViewSet):
         return Response(calcular_rendimiento_inscripcion(inscripcion))
 
 
-class CalificacionViewSet(viewsets.ModelViewSet):
+class CalificacionViewSet(SoftDeleteModelViewSet):
     queryset = Calificacion.objects.select_related(
         "inscripcion", "inscripcion__aprendiz", "inscripcion__curso"
     ).all()
