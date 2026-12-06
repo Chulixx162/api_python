@@ -101,3 +101,28 @@ class GestionAcademicaAPITests(APITestCase):
             self.assertEqual(res.status_code, status.HTTP_200_OK)
         res_bloqueado = self.client.get("/api/health/")
         self.assertEqual(res_bloqueado.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+    def test_soft_delete_oculta_y_conserva_registros_relacionados(self):
+        inscripcion = Inscripcion.objects.create(aprendiz=self.aprendiz, curso=self.curso)
+        res_del = self.client.delete(f"/api/aprendices/{self.aprendiz.id}/")
+        self.assertEqual(res_del.status_code, status.HTTP_204_NO_CONTENT)
+
+        # No aparece en consultas activas
+        self.assertEqual(self.client.get(f"/api/aprendices/{self.aprendiz.id}/").status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.client.get("/api/aprendices/").data["count"], 0)
+
+        # Sigue en la BD marcado como inactivo y su inscripción relacionada no se borra
+        aprendiz_bd = Aprendiz.all_objects.get(pk=self.aprendiz.id)
+        self.assertFalse(aprendiz_bd.activo)
+        self.assertIsNotNone(aprendiz_bd.eliminado_en)
+        self.assertTrue(Inscripcion.all_objects.filter(pk=inscripcion.id).exists())
+
+    def test_restaurar_registro_desactivado(self):
+        self.client.delete(f"/api/profesores/{self.profesor.id}/")
+        self.assertEqual(self.client.get("/api/profesores/").data["count"], 0)
+
+        res_restaurar = self.client.post(f"/api/profesores/{self.profesor.id}/restaurar/")
+        self.assertEqual(res_restaurar.status_code, status.HTTP_200_OK)
+        self.assertTrue(res_restaurar.data["activo"])
+        self.assertIsNone(res_restaurar.data["eliminado_en"])
+        self.assertEqual(self.client.get("/api/profesores/").data["count"], 1)
